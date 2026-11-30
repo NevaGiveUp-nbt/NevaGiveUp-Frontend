@@ -4,7 +4,10 @@ import { LearningHeader } from './learning-header';
 import { LearningSidebar } from './learning-sidebar';
 import { LearningMainContent } from './learning-main-content';
 import { useCourseForLearner, useCurriculum, useLessonContent, useDownloadResource, useSaveLessonProgress, useToggleLessonCompletion } from '@/hooks/useLearning';
-import { SectionTypeResponse } from '@/types/learning/learning.type';
+import type { LessonCompletionResponse, SectionTypeResponse } from '@/types/learning/learning.type';
+import type { SectionProgressItem } from './components/section-progress-tab';
+import { CourseCompletionCard } from './components/completion-course/course-completion-card';
+import { CourseCompletionDialog } from './components/completion-course/course-completion-dialog';
 
 //Hiển thị đúng lesson đang học, nếu chưa học bài nào thì hiển thị bài đầu tiên, nếu đã học hết thì hiển thị bài cuối cùng
 //Nếu có lastLessonId từ server, ưu tiên hiển thị bài đó
@@ -20,6 +23,25 @@ export function LearningLayout({ slug }: { slug: string }) {
 
     //lấy data cho sidebar và content
     const sections: SectionTypeResponse[] = useMemo(() => curriculum?.sections ?? [], [curriculum]);
+    const progressSections = useMemo<SectionProgressItem[]>(() => {
+        return sections.map(({ id, title, order, lessons }) => {
+            const totalLessons = lessons.length;
+            const completedCount = lessons.filter(l => l.isCompleted).length;
+            const firstIncompleteLesson = lessons.find((l) => !l.isCompleted)
+            return {
+                id,
+                title,
+                order,
+                progress: {
+                    totalLessons,
+                    completedCount,
+                    progressPercent: totalLessons === 0 ? 0 : Math.round((completedCount / totalLessons) * 100),
+                    isSectionCompleted: totalLessons > 0 && completedCount === totalLessons,
+                    firstIncompleteLessonId: firstIncompleteLesson?.id ?? null
+                },
+            }
+        })
+    }, [sections])
     const [activeLessonId, setActiveLessonId] = useState<number | null>(null);
     const [isSidebarVisible, setIsSidebarVisible] = useState(true);
 
@@ -46,7 +68,7 @@ export function LearningLayout({ slug }: { slug: string }) {
     const { mutate: saveProgress, isPending: isPendingSaveProgress } = useSaveLessonProgress(slug)
 
     //toggle completion
-    const { mutate: toggleCompletion, isPending: isPendingToggleCompletion } = useToggleLessonCompletion(slug);
+    const { mutateAsync: toggleCompletion, isPending: isPendingToggleCompletion } = useToggleLessonCompletion(slug);
 
     //download resource
     const { mutate: downloadResource, isPending: isPendingDownload } = useDownloadResource();
@@ -63,9 +85,29 @@ export function LearningLayout({ slug }: { slug: string }) {
         [downloadResource],
     );
 
-    const handleToggleCompletion = () => {
-        if (!activeLessonData) return;
-        toggleCompletion({ lessonId: activeLessonData.lesson.id, complete: !activeLessonData.lesson.isCompleted });
+    const [completionFeedback, setCompletionFeedback] =
+        useState<LessonCompletionResponse['courseProgress'] | null>(null);
+
+    const firstLessonId = sections.find((section) => section.lessons.length > 0)?.lessons[0]?.id;
+    const reviewFromStart = firstLessonId == null ? undefined : () => {
+        setActiveLessonId(firstLessonId);
+        setCompletionFeedback(null);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleToggleCompletion = async (complete: boolean) => {
+        if (!activeLessonData || isPendingToggleCompletion) return null;
+        try {
+            const result = await toggleCompletion({ lessonId: activeLessonData.lesson.id, complete });
+            if (result.courseProgress.justCompleted === true) {
+                setCompletionFeedback(result.courseProgress)
+            }
+            return result;
+        }
+        catch {
+            return null;
+        }
+
     }
 
     return (
@@ -77,11 +119,31 @@ export function LearningLayout({ slug }: { slug: string }) {
                 toggleSidebar={() => setIsSidebarVisible(!isSidebarVisible)}
             />
 
+            {courseForLearner?.enrollment.status === 'COMPLETED' && (
+                <CourseCompletionCard
+                    completedLessons={courseForLearner.completedLessons}
+                    totalLessons={courseForLearner.totalLessons}
+                    onReview={reviewFromStart}
+                />
+            )}
+
+            {completionFeedback && (
+                <CourseCompletionDialog
+                    courseTitle={courseForLearner?.course.title}
+                    completedLessons={completionFeedback.completedLessons}
+                    totalLessons={completionFeedback.totalLessons}
+                    onClose={() => setCompletionFeedback(null)}
+                    onReview={reviewFromStart}
+                />
+            )}
+
             <div className="flex-1 flex flex-col md:flex-row gap-6">
                 {activeLessonData ? (
                     <LearningMainContent
+                        slug={slug}
                         activeLesson={activeLessonData.lesson}
                         activeSection={activeLessonData.section}
+                        progressSections={progressSections}
                         lessonContent={lessonContent?.lesson}
                         isContentPending={isPendingLessonContent}
                         isToggling={isPendingToggleCompletion}

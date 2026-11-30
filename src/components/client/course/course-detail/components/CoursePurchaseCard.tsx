@@ -1,9 +1,10 @@
 import React from "react";
-import { ArrowRight, ShoppingCart, Video, Infinity as InfinityIcon, Smartphone, Share2, CheckCircle, BarChart3, PenSquare, GraduationCap } from "lucide-react";
+import { ArrowRight, ShoppingCart, Video, Infinity as InfinityIcon, Smartphone, Share2, CheckCircle, BarChart3, PenSquare, GraduationCap, LoaderCircle } from "lucide-react";
 import { formatSectionDuration, formatter, getCoursePricing } from "@/lib/utils";
 import { CourseTypeSchema } from "@/types/generated-zod/schemas/enums/CourseType.schema";
 
 interface CoursePurchaseCardProps {
+  isEnrolling: boolean;
   isStickyVisible: boolean;
   price: number;
   discount: number;
@@ -23,6 +24,7 @@ interface CoursePurchaseCardProps {
 }
 
 export default function CoursePurchaseCard({
+  isEnrolling,
   isStickyVisible,
   price,
   discount,
@@ -154,8 +156,16 @@ export default function CoursePurchaseCard({
             <button
               onClick={handleEnroll}
               className="w-full py-3 px-4 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:bg-primary/90 active:scale-[0.99] transition shadow-md flex items-center justify-center gap-2"
+              disabled={isEnrolling}
             >
-              <span>Đăng ký ngay</span>
+              {isEnrolling ?
+                <>
+
+                  <LoaderCircle className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></LoaderCircle>
+                  Đang xử lý...
+                </>
+                :
+                'Đăng ký ngay'}
               <ArrowRight className="w-4 h-4" />
             </button>
 

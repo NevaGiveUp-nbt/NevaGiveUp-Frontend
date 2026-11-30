@@ -50,6 +50,10 @@ export const formatDate = (dateString?: string | Date) => {
   }
 };
 
+export const formatDateTime = (iso: string) => {
+  return new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
+}
+
 export const getTokenExpire = (accessToken: string) => {
   const payload = decodeJwt(accessToken);
 

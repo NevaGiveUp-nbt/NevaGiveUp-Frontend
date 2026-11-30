@@ -1,3 +1,4 @@
+import type { LessonCompletionResponse } from "@/types/learning/learning.type";
 import axiosClient from "../lib/axiosClient";
 
 
@@ -39,7 +40,7 @@ export const LearningService = {
         }
     },
 
-    completeLesson: async (slug: string, lessonId: number) => {
+    completeLesson: async (slug: string, lessonId: number): Promise<LessonCompletionResponse> => {
         try {
             const response = await axiosClient.post(`/learning/courses/${slug}/lessons/${lessonId}/complete`);
             return response.data;
@@ -48,7 +49,7 @@ export const LearningService = {
         }
     },
 
-    unCompleteLesson: async (slug: string, lessonId: number) => {
+    unCompleteLesson: async (slug: string, lessonId: number): Promise<LessonCompletionResponse> => {
         try {
             const response = await axiosClient.post(`/learning/courses/${slug}/lessons/${lessonId}/uncomplete`);
             return response.data;

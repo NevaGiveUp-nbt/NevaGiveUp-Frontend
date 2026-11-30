@@ -23,20 +23,28 @@ import { useRouter } from "next/navigation";
 import { useCreatePayment } from "@/hooks/usePayment";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
-
+import { CourseTypeSchema } from "@/types/generated-zod/schemas/enums/CourseType.schema";
+import { useEnrollFreeCourse } from "@/hooks/useEnrollment";
+import type { OrderType } from "@/types/generated-zod/schemas/models/Order.schema";
 
 export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string, isOwner?: boolean | null, isAdmin?: boolean | null }) {
+  const courseType = CourseTypeSchema.enum;
   const { data: course, isLoading, isError } = useCourseBySlug(slug);
   const [isStickyVisible, setIsStickyVisible] = useState(false);
 
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [previewTitle, setPreviewTitle] = useState("");
   const [toastMessage, setToastMessage] = useState("");
-  const { mutateAsync: createOrder } = useCreateOrder();
-  const { mutateAsync: createPayment } = useCreatePayment();
+  const { mutateAsync: createOrder, isPending: isCreatingOrder } = useCreateOrder();
+  const { mutateAsync: createPayment, isPending: isCreatingPayment } = useCreatePayment();
+  const { mutateAsync: enrollFreeCourse, isPending: isLoadingFreeCourse } = useEnrollFreeCourse();
+  const isEnrolling = isLoadingFreeCourse || isCreatingOrder || isCreatingPayment;
+
   const router = useRouter();
   const heroRef = useRef<HTMLDivElement>(null);
-  const { status } = useSession()
+  const enrollmentInFlight = useRef(false);
+  const pendingOrder = useRef<{ courseId: string; order: OrderType } | null>(null);
+  const { data: session, status } = useSession();
   useEffect(() => {
     const handleScroll = () => {
       if (heroRef.current) {
@@ -57,24 +65,47 @@ export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string
 
 
 
-
   const handleEnroll = async () => {
     if (status !== "authenticated") {
       router.push(`/auth/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
-    try {
-      const order = await createOrder(course.id);
+    if (enrollmentInFlight.current) return;
 
-      if (order) {
+    enrollmentInFlight.current = true;
+    try {
+      if (course.courseType === courseType.FREE) {
+        await enrollFreeCourse(course.slug);
+        router.push(`/learning/${course.slug}`);
+        return;
+      }
+
+      const savedOrder = pendingOrder.current;
+      const orderExpiresAt = savedOrder?.order.expiresAt;
+      const canReuseOrder = savedOrder !== null
+        && savedOrder.courseId === course.id
+        && savedOrder.order.userId === session?.user.id
+        && (orderExpiresAt == null || new Date(orderExpiresAt).getTime() > Date.now());
+      const order = canReuseOrder ? savedOrder.order : await createOrder(course.id);
+      if (!order) return;
+
+      pendingOrder.current = { courseId: course.id, order };
+      try {
         const payment = await createPayment(order.id);
         if (payment) {
           router.push(`/payment/${order.orderNumber}`);
         }
+      } catch (error) {
+        if (typeof error === "object" && error !== null && "statusCode" in error
+          && (error.statusCode === 404 || error.statusCode === 409)) {
+          pendingOrder.current = null;
+        }
       }
-    } catch { }
-
-
+    } catch {
+      // The enrollment and order mutations already show their errors.
+    } finally {
+      enrollmentInFlight.current = false;
+    }
   };
 
   const handleLearning = () => {
@@ -182,6 +213,7 @@ export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string
 
           {/* RIGHT COLUMN: STICKY PURCHASE CARD */}
           <CoursePurchaseCard
+            isEnrolling={isEnrolling}
             isStickyVisible={isStickyVisible}
             price={course.price}
             discount={course.discount}

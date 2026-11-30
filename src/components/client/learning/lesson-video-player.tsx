@@ -1,16 +1,26 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import YouTube, { YouTubePlayer, YouTubeEvent } from 'react-youtube';
+
+// Những gì bên ngoài (panel ghi chú) được phép làm với player
+export interface VideoPlayerHandle {
+  /** Giây hiện tại (đã làm tròn xuống); null nếu player chưa sẵn sàng */
+  getCurrentTime: () => number | null;
+  seekTo: (seconds: number) => void;
+}
+
 interface Props {
+  playerApiRef?: RefObject<VideoPlayerHandle | null>;
   videoId: string;
   lessonId: number;
   duration: number | null;
   startSeconds: number;
   onSaveProgress: (lessonId: number, seconds: number) => void;
   onEnded?: () => void;
+  onReady?: (lessonId: number) => void
 }
 
-export function LessonVideoPlayer({ videoId, lessonId, duration, startSeconds, onSaveProgress, onEnded }: Props) {
+export function LessonVideoPlayer({ playerApiRef, videoId, lessonId, duration, startSeconds, onSaveProgress, onEnded, onReady }: Props) {
   const playerRef = useRef<YouTubePlayer | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastTimeRef = useRef(0); //vị trí gần nhất đọc được
@@ -30,10 +40,22 @@ export function LessonVideoPlayer({ videoId, lessonId, duration, startSeconds, o
       const t = playerRef.current?.getCurrentTime();
       if (typeof t === 'number') lastTimeRef.current = Math.floor(t);
     } catch {
-       //nếu user bị hủy thì lấy lại giá trị cũ
+      //nếu user bị hủy thì lấy lại giá trị cũ
     }
     return lastTimeRef.current;
   }
+  //đọc devlog 28/11/2026 để hiểu hơn hàm này
+  useImperativeHandle(playerApiRef, () => ({
+    getCurrentTime: () => (playerRef.current ? readTime() : null),
+    seekTo: (seconds: number) => {
+      try {
+        playerRef.current?.seekTo(seconds, true);
+        playerRef.current?.playVideo();
+      } catch {
+        //player bị hủy thì bỏ qua
+      }
+    }
+  }), [])
 
   const save = () => {
     if (endedRef.current) return;
@@ -62,7 +84,7 @@ export function LessonVideoPlayer({ videoId, lessonId, duration, startSeconds, o
       stopTimer();
       endedRef.current = true;
       onSaveProgress(lessonId, 0);
-      onEnded?.(); 
+      onEnded?.();
     }
   };
 

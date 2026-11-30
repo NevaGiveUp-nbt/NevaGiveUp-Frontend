@@ -1,0 +1,65 @@
+.trophy {
+    animation: trophy-pop 580ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ray {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 14px;
+    margin: -7px 0 0 -2px;
+    border-radius: 999px;
+    background: linear-gradient(#fde68a, #f59e0b);
+    box-shadow: 0 0 10px rgb(245 158 11 / 45%);
+    pointer-events: none;
+    animation: golden-ray 880ms var(--ray-delay) cubic-bezier(0.19, 0.75, 0.35, 1) both;
+}
+
+@keyframes trophy-pop {
+    0% {
+        opacity: 0;
+        transform: translateY(16px) scale(0.65) rotate(-10deg);
+    }
+
+    62% {
+        opacity: 1;
+        transform: translateY(-5px) scale(1.09) rotate(4deg);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(0);
+    }
+}
+
+@keyframes golden-ray {
+    0% {
+        opacity: 0;
+        transform: translate(0, 12px) rotate(var(--ray-angle)) scale(0.35);
+    }
+
+    32% {
+        opacity: 1;
+    }
+
+    72% {
+        opacity: 0.9;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(var(--ray-x), var(--ray-y)) rotate(var(--ray-angle)) scale(0.7);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trophy {
+        animation: none;
+    }
+
+    .ray {
+        display: none;
+        animation: none;
+    }
+}
