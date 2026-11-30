@@ -44,3 +44,16 @@ export interface LessonContentResponse {
     nextLesson: { id: number; title: string } | null;
   } | null;
 }
+
+export interface LessonCompletionResponse {
+    lessonId: number;
+    isCompleted: boolean;
+    completedAt?: string | null;
+    courseProgress: {
+        status: 'ENROLLED' | 'IN_PROGRESS' | 'COMPLETED';
+        progress: number;
+        completedLessons: number;
+        totalLessons: number;
+        justCompleted?: boolean;
+    };
+}

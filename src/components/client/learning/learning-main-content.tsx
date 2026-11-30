@@ -1,29 +1,40 @@
 "use client";
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Circle, FileText, Link as LinkIcon, BarChart3, Download, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-// import { SectionTypeResponse } from '@/components/admin/courses/curriculum/curriculum-view';
-import { LessonContentResponse, LessonTypeResponse, SectionTypeResponse } from '@/types/learning/learning.type';
-import { LessonVideoPlayer } from './lesson-video-player';
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Circle, FileText, Link as LinkIcon, BarChart3, ChevronLeft, ChevronRight, NotebookText } from 'lucide-react';
+import type { LessonCompletionResponse, LessonContentResponse, LessonTypeResponse, SectionTypeResponse } from '@/types/learning/learning.type';
+import { LessonVideoPlayer, VideoPlayerHandle } from './lesson-video-player';
+import { LessonContentTab } from './components/lesson-content-tab';
+import { LessonResourcesTab } from './components/lesson-resources-tab';
+import { SectionProgressTab, type SectionProgressItem } from './components/section-progress-tab';
 import { Button } from '@/components/ui/button';
-import DOMPurify from 'dompurify';
-import { formatFileSize } from '@/lib/utils';
+import { NotesPanel } from './components/lesson-notes-tab';
 
 
 
 interface LearningMainContentProps {
+    slug: string;
     activeSection: SectionTypeResponse;
     activeLesson: LessonTypeResponse;
+    progressSections: SectionProgressItem[];
     lessonContent: LessonContentResponse['lesson'];
     isContentPending: boolean;
     isToggling: boolean;
-    onToggleCompletion: () => void;
+    onToggleCompletion: (complete: boolean) => Promise<LessonCompletionResponse | null>;
     onSaveProgress: (lessonId: number, position: number) => void;
     onDownloadResource: (lessonId: number, resourceId: number) => void;
     isDownloading: boolean;
     navigation?: LessonContentResponse['navigation'];
     onSelectLesson: (lessonId: number) => void;
 }
+
+const LESSON_TABS = [
+    { id: 'content', label: 'Nội dung bài học', icon: FileText },
+    { id: 'resources', label: 'Tài nguyên & Code', icon: LinkIcon },
+    { id: 'analytics', label: 'Tiến độ theo chương', icon: BarChart3 },
+    { id: 'note', label: 'Ghi chú của tôi', icon: NotebookText },
+] as const;
+
+const lessonActionClass = "h-full min-h-10 min-w-0 gap-1.5 whitespace-normal px-1.5 py-2 text-center text-xs font-semibold leading-snug @min-[25rem]:px-3";
 
 //overlay để tự động chuyển bài tiếp theo
 function AutoNextOverlay({ title, seconds = 5, onConfirm, onCancel }: {
@@ -57,8 +68,8 @@ function AutoNextOverlay({ title, seconds = 5, onConfirm, onCancel }: {
     );
 }
 
-export function LearningMainContent({ activeLesson, activeSection, lessonContent, isContentPending, isToggling, onToggleCompletion, onSaveProgress, onDownloadResource, isDownloading, navigation, onSelectLesson }: LearningMainContentProps) {
-    const [activeTab, setActiveTab] = useState<'content' | 'resources' | 'analytics'>('content');
+export function LearningMainContent({ slug, activeLesson, activeSection, progressSections, lessonContent, isContentPending, isToggling, onToggleCompletion, onSaveProgress, onDownloadResource, isDownloading, navigation, onSelectLesson }: LearningMainContentProps) {
+    const [activeTab, setActiveTab] = useState<(typeof LESSON_TABS)[number]['id']>('content');
     //tiến lùi video
     const prev = navigation?.prevLesson ?? null;
     const next = navigation?.nextLesson ?? null;
@@ -66,28 +77,56 @@ export function LearningMainContent({ activeLesson, activeSection, lessonContent
         onSelectLesson(lessonId);
         window.scrollTo({ top: 0, behavior: 'smooth' });   // kéo lên đầu để thấy video bài mới
     };
+    const [autoNextFromLessonId, setAutoNextFromLessonId] =
+        useState<number | null>(null);
 
-    const safeHtml = useMemo(() => {
-        const html = lessonContent?.content;
-        if (!html) return '';
-        const sanitized = DOMPurify.sanitize(html);
-        // TipTap lưu rỗng dưới dạng '<p></p>' → coi như không có nội dung
-        const textOnly = sanitized.replace(/<[^>]*>/g, '').trim();
-        return textOnly ? sanitized : '';
-    }, [lessonContent?.content]);
+    const playerApiRef = useRef<VideoPlayerHandle | null>(null);
+    const hasVideo = !!lessonContent?.videoId;
+    const handleSeek = (sec: number) => {
+        playerApiRef.current?.seekTo(sec);
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // kéo lên để thấy video
+    }
 
-    const [showAutoNext, setShowAutoNext] = useState(false);
-    useEffect(() => { setShowAutoNext(false); }, [activeLesson.id]);
-    //xử lý tự động chuyển video khi kết thúc
-    const handleVideoEnded = () => {
-        //chỉ đánh dấu khi chưa hoàn thành tránh bấm nhầm thành "bỏ hoàn thành"
-        if (!activeLesson?.isCompleted && !isToggling) {
-            onToggleCompletion();
+    const showAutoNext = autoNextFromLessonId === activeLesson.id;
+    useEffect(() => { setAutoNextFromLessonId(null); }, [activeLesson.id]);
+
+    //xử lý bấm ghi chú thì nhảy tới video được trỏ: 2 trường hợp: 1 là cùng bài thì nhảy thẳng, 2 là khác bài thì phải làm theo thứ tự sau
+    const pendingSeekRef = useRef<{ lessonId: number, sec: number } | null>(null); //1. ghi nhớ lát nữa tua tới bài đích
+    //2.chuyển bài đích
+    const handleOpenNote = (targetLessonId: number, sec: number | null) => {
+        if (targetLessonId === activeLesson.id) {
+            if (sec !== null) handleSeek(sec) // nhảy thẳng
+            else window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
         }
-        if (next) setShowAutoNext(true);
+        pendingSeekRef.current = sec !== null ? { lessonId: targetLessonId, sec } : null;
+        goToLesson(targetLessonId)
+    };
+    //3. tạo 1 player mới và đợi nó ready -> ready rồi thì lấy cái pending lúc nãy ghi nhớ ra dùng
+    const handlePlayerReady = (readyLessonId: number) => {
+        const pending = pendingSeekRef.current;
+        if (!pending) return;
+        pendingSeekRef.current = null; //dùng 1 lần: user đã đổi sang bài khác thì bỏ
+        if (pending.lessonId !== readyLessonId) return;
+        playerApiRef.current?.seekTo(pending.sec)
+    }
+
+    //xử lý tự động chuyển video khi kết thúc
+    const handleVideoEnded = async () => {
+        if (isToggling || showAutoNext) return;
+        const endedLessonId = activeLesson.id;
+        //chỉ đánh dấu khi chưa hoàn thành tránh bấm nhầm thành "bỏ hoàn thành"
+        if (!activeLesson?.isCompleted) {
+            const result = await onToggleCompletion(true);
+
+            if (!result || result.courseProgress.justCompleted === true) {
+                return;
+            }
+        }
+        if (next) setAutoNextFromLessonId(endedLessonId);
     }
     return (
-        <main className="flex-1 flex flex-col gap-6 transition-colors">
+        <main className="@container flex min-w-0 flex-1 flex-col gap-4 transition-colors">
             {/* Frame Video YouTube */}
             <div className="w-full aspect-video bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm relative flex-shrink-0">
                 {isContentPending ? (
@@ -95,12 +134,14 @@ export function LearningMainContent({ activeLesson, activeSection, lessonContent
                 ) : lessonContent?.videoId ? (
                     <LessonVideoPlayer
                         key={lessonContent.id}
+                        playerApiRef={playerApiRef}
                         videoId={lessonContent.videoId}
                         lessonId={lessonContent.id}
                         duration={lessonContent.duration}
                         startSeconds={lessonContent.lastPosition}
                         onSaveProgress={onSaveProgress}
                         onEnded={handleVideoEnded}
+                        onReady={handlePlayerReady}
                     />
                 ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
@@ -111,159 +152,109 @@ export function LearningMainContent({ activeLesson, activeSection, lessonContent
                     <AutoNextOverlay
                         title={next.title}
                         seconds={5}
-                        onConfirm={() => { goToLesson(next.id); setShowAutoNext(false); }}
-                        onCancel={() => setShowAutoNext(false)}
+                        onConfirm={() => { setAutoNextFromLessonId(null); goToLesson(next.id) }}
+                        onCancel={() => setAutoNextFromLessonId(null)}
                     />
                 )}
             </div>
 
-            {/* Lesson Card & Interactive Details */}
-            <div className="bg-white dark:bg-[#121212] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col gap-6 transition-colors">
-
-                {/* Header Bài học & Action Toggle Button */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                        <span className="inline-flex items-center bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-medium px-2.5 py-1 rounded-md mb-2 border border-slate-200 dark:border-slate-700">
-                            Chương {activeSection.order}: {activeSection.title}
-                        </span>
-                        <h2 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-50 leading-snug">
-                            {activeLesson.order}. {activeLesson.title}
-                        </h2>
-                    </div>
-                    <div className="flex items-center justify-between gap-3">
-                        <Button
-                            variant="outline"
-                            disabled={!prev}
-                            title={prev?.title}
-                            onClick={() => prev && goToLesson(prev.id)}
-                            className="gap-1.5 text-xs px-4 py-2.5 font-semibold"
-                        >
-                            <ChevronLeft className="w-4 h-4" /> Bài trước
-                        </Button>
-                        <Button
-                            disabled={isToggling}
-                            onClick={onToggleCompletion}
-                            className={`self-start sm:self-center px-4 py-2.5 rounded-md font-semibold text-xs transition-all duration-150 border shadow-sm flex items-center gap-2 ${activeLesson.isCompleted
-                                ? "border-slate-900 dark:border-slate-50 bg-slate-900 dark:bg-slate-50 text-slate-50 dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200"
-                                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121212] text-slate-900 dark:text-slate-50 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                }`}
-                        >
-                            {activeLesson.isCompleted ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-                            <span>{activeLesson.isCompleted ? "Đã hoàn thành" : "Đánh dấu hoàn thành"}</span>
-                        </Button>
-                        <Button
-                            disabled={!next}
-                            title={next?.title}
-                            onClick={() => next && goToLesson(next.id)}
-                            className="gap-1.5 text-xs px-4 py-2.5 font-semibold"
-                        >
-                            Bài sau <ChevronRight className="w-4 h-4" />
-                        </Button>
-                    </div>
+            <header className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm @min-[25rem]:p-5 @min-[42rem]:flex-row @min-[42rem]:items-center dark:border-slate-800 dark:bg-[#121212]">
+                <div className="min-w-0 flex-1">
+                    <span className="mb-2 inline-block max-w-full rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium wrap-anywhere text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        Chương {activeSection.order}: {activeSection.title}
+                    </span>
+                    <h2 className="text-xl leading-snug font-bold wrap-anywhere text-slate-900 @min-[25rem]:text-2xl dark:text-slate-50">
+                        {activeLesson.order}. {activeLesson.title}
+                    </h2>
                 </div>
 
-                {/* Segmented Tabs */}
-                <div className="bg-slate-100/80 dark:bg-slate-800/80 p-1 rounded-lg inline-flex gap-1 border border-slate-200/60 dark:border-slate-700/60 self-start">
-                    <button
-                        onClick={() => setActiveTab('content')}
-                        className={`px-3.5 py-1.5 font-medium text-xs rounded-md transition-all flex items-center gap-1.5 ${activeTab === 'content' ? 'bg-white dark:bg-[#202020] text-slate-950 dark:text-slate-50  shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-50'}`}
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)] gap-1.5 @min-[25rem]:gap-2 @min-[42rem]:flex @min-[42rem]:shrink-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!prev}
+                        title={prev?.title}
+                        onClick={() => prev && goToLesson(prev.id)}
+                        className={lessonActionClass}
                     >
-                        <FileText className="w-3.5 h-3.5" /> Nội dung bài học
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('resources')}
-                        className={`px-3.5 py-1.5 font-medium text-xs rounded-md transition-all flex items-center gap-1.5 ${activeTab === 'resources' ? 'bg-white dark:bg-[#202020] text-slate-950 dark:text-slate-50 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-50'}`}
+                        <ChevronLeft /> <span>Bài trước</span>
+                    </Button>
+                    <Button
+                        type="button"
+                        disabled={isToggling}
+                        aria-pressed={activeLesson.isCompleted}
+                        onClick={() => void onToggleCompletion(!activeLesson.isCompleted)}
+                        className={`${lessonActionClass} shadow-sm ${activeLesson.isCompleted
+                            ? "border-slate-900 bg-slate-900 text-slate-50 hover:bg-slate-800 dark:border-slate-50 dark:bg-slate-50 dark:text-slate-900 dark:hover:bg-slate-200"
+                            : "border-slate-200 bg-white text-slate-900 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#121212] dark:text-slate-50 dark:hover:bg-slate-800"
+                            }`}
                     >
-                        <LinkIcon className="w-3.5 h-3.5" /> Tài nguyên & Code
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('analytics')}
-                        className={`px-3.5 py-1.5 font-medium text-xs rounded-md transition-all flex items-center gap-1.5 ${activeTab === 'analytics' ? 'bg-white dark:bg-[#202020] text-slate-950 dark:text-slate-50 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-slate-50'}`}
+                        {activeLesson.isCompleted ? <CheckCircle2 /> : <Circle />}
+                        <span>{activeLesson.isCompleted ? "Đã hoàn thành" : "Đánh dấu hoàn thành"}</span>
+                    </Button>
+                    <Button
+                        type="button"
+                        disabled={!next}
+                        title={next?.title}
+                        onClick={() => next && goToLesson(next.id)}
+                        className={lessonActionClass}
                     >
-                        <BarChart3 className="w-3.5 h-3.5" /> Phân tích tiến độ
-                    </button>
+                        <span>Bài sau</span> <ChevronRight />
+                    </Button>
+                </div>
+            </header>
+
+            <section aria-label="Chi tiết bài học" className="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm @min-[25rem]:p-5 dark:border-slate-800 dark:bg-[#121212]">
+                <div role="group" aria-label="Các mục bài học" className="grid w-full grid-cols-4 gap-1 rounded-lg border border-slate-200/60 bg-slate-100/80 p-1 dark:border-slate-700/60 dark:bg-slate-800/80">
+                    {LESSON_TABS.map(({ id, label, icon: Icon }) => (
+                        <button
+                            key={id}
+                            type="button"
+                            aria-pressed={activeTab === id}
+                            onClick={() => setActiveTab(id)}
+                            className={`flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-0.5 py-2 text-center text-xs leading-tight font-medium transition-colors @min-[36rem]:flex-row @min-[36rem]:gap-1.5 @min-[36rem]:px-2 ${activeTab === id
+                                ? 'bg-white text-slate-950 shadow-sm dark:bg-[#202020] dark:text-slate-50'
+                                : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-50'
+                                }`}
+                        >
+                            <Icon className="size-3.5 shrink-0" />
+                            <span className="min-w-0 wrap-anywhere">{label}</span>
+                        </button>
+                    ))}
                 </div>
 
                 {/* Tab Content Views */}
                 <div className="min-h-[160px]">
 
                     {activeTab === 'content' && (
-                        isContentPending ? (
-                            <div className="h-24 rounded-md bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                        ) : !safeHtml ? (
-                            <div className="flex flex-col items-center justify-center ">
-                                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
-                                    <FileText className="h-5 w-5" />
-                                </div>
-                                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                    Chưa có nội dung chữ cho bài học này
-                                </p>
-                                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                                    Nội dung tóm tắt hoặc ghi chú bài học sẽ hiển thị tại đây.
-                                </p>
-                            </div>
-
-                        ) : (
-                            <div
-                                className="tiptap text-sm leading-relaxed text-slate-700 dark:text-slate-300"
-                                dangerouslySetInnerHTML={{ __html: safeHtml }}
-                            />
-                        )
+                        <LessonContentTab html={lessonContent?.content} isContentPending={isContentPending} />
                     )}
 
                     {activeTab === 'resources' && (
-                        isContentPending ? (
-                            <div className="space-y-3">
-                                {[1, 2].map(i => (
-                                    <div key={i} className="h-16 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                                ))}
-                            </div>
-                        ) : !lessonContent?.resources?.length ? (
-                            <div className="flex flex-col items-center justify-center">
-                                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
-                                    <LinkIcon className="h-5 w-5" />
-                                </div>
-                                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                    Chưa có tài nguyên đính kèm
-                                </p>
-                                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                                    Tài liệu và mã nguồn liên quan sẽ hiển thị tại đây.
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                <p className="font-medium text-xs text-slate-500 dark:text-slate-400">
-                                    Tài liệu hướng dẫn và mã nguồn đính kèm bài học này ({lessonContent.resources.length} tệp):
-                                </p>
-                                {lessonContent.resources.map((resource) => (
-                                    <div
-                                        key={resource.id}
-                                        className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between"
-                                    >
-                                        <div className="min-w-0 flex-1 mr-3">
-                                            <h4 className="font-semibold text-xs text-slate-900 dark:text-slate-50 flex items-center gap-1.5 truncate">
-                                                <FileText className="w-3.5 h-3.5" /> {resource.name}
-                                            </h4>
-                                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                                {resource.mimeType}
-                                                {resource.size != null && ` · ${formatFileSize(resource.size)}`}
-                                            </p>
-                                        </div>
-                                        <button
-                                            disabled={isDownloading}
-                                            onClick={() => onDownloadResource(lessonContent.id, resource.id)}
-                                            className="flex-shrink-0 px-3 py-1.5 bg-slate-900 dark:bg-slate-50 text-slate-50 dark:text-slate-900 text-xs font-medium rounded-md hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors flex items-center gap-1 disabled:opacity-50"
-                                        >
-                                            {isDownloading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                                            Tải xuống
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )
+                        <LessonResourcesTab
+                            lessonContent={lessonContent}
+                            isContentPending={isContentPending}
+                            isDownloading={isDownloading}
+                            onDownloadResource={onDownloadResource}
+                        />
+                    )}
+
+                    {activeTab === 'analytics' && (
+                        <SectionProgressTab sections={progressSections} onSelectLesson={goToLesson} />
+                    )}
+
+                    {activeTab === 'note' && (
+                        <NotesPanel
+                            slug={slug}
+                            lessonId={activeLesson.id}
+                            hasVideo={hasVideo}
+                            getCurrentTime={() => playerApiRef.current?.getCurrentTime() ?? null}
+                            onSeek={handleSeek}
+                            onOpenNote={handleOpenNote}
+                        />
                     )}
                 </div>
-            </div>
+            </section>
         </main>
     );
 }

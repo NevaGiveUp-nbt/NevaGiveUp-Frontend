@@ -108,11 +108,20 @@ export function LearningSidebar({ isDataPending, sections, activeSectionId, acti
                                 className="w-full p-4 flex items-center justify-between bg-white dark:bg-[#121212] hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors focus:outline-none"
                             >
                                 <div className="text-left pr-2 w-full">
-                                    <span className="text-[10px] font-semibold uppercase text-slate-400 dark:text-slate-500 block mb-0.5">Chương {section.order}</span>
-                                    <h3 className="text-xs font-bold leading-tight text-slate-900 dark:text-slate-50 mb-2">{section.title}</h3>
-                                    <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                        <div className="bg-slate-900 dark:bg-slate-50 h-full transition-all duration-300" style={{ width: `${sectionProgress}%` }}></div>
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                            Chương {section.order}
+                                        </span>
+                                        <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${completedSecLessons === totalSecLessons && totalSecLessons > 0
+                                            ? "bg-slate-900 text-slate-50 dark:bg-slate-100 dark:text-slate-900 font-semibold"
+                                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                            }`}>
+                                            {completedSecLessons}/{totalSecLessons} bài
+                                        </span>
                                     </div>
+                                    <h3 className="text-xs font-bold leading-snug text-slate-900 dark:text-slate-50 mb-2.5 line-clamp-2">
+                                        {section.title}
+                                    </h3>
                                 </div>
                                 <span className="text-slate-400 dark:text-slate-500 text-xs ml-2">
                                     {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
