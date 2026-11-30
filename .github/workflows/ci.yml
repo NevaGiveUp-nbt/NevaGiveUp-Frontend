@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           repository: nbt2308/NevaGiveUp-Backend
-          ref: 0fc2cfe415501b894d2310f6abcdf6bea5be03d7
+          ref: refs/heads/main
           path: Back-end
           persist-credentials: false
           sparse-checkout: |
@@ -59,6 +59,7 @@ jobs:
       - name: Generate frontend Prisma Client and Zod schemas
         working-directory: Back-end
         run: |
+          echo "Backend Prisma schema commit: $(git rev-parse HEAD)"
           npm exec -- prisma generate --generator client --generator client_frontend --generator zod
           if [ ! -s ../Front-end/src/types/generated-zod/schemas/models/Course.schema.ts ] ||
              [ ! -s ../Front-end/node_modules/.prisma/client/index.d.ts ]; then

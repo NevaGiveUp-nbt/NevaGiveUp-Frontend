@@ -35,7 +35,7 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 Workflow đọc repo public `nbt2308/NevaGiveUp-Backend` bằng quyền đọc mặc định của GitHub Actions. Push workflow lên một nhánh trong repo frontend, mở PR vào `main` và xem **Frontend checks**.
 
-Workflow ghim commit backend ở trường `ref`. Khi cần schema mới, đưa thay đổi lên BE trước, rồi cập nhật `ref` trong PR của FE. Runner sinh `src/types/generated-zod/` trước khi build, nên có thể giữ thư mục trong `.gitignore`.
+Mỗi lần chạy, workflow lấy schema từ đầu nhánh `main` của backend và ghi SHA đã dùng vào log. Khi FE cần schema mới, merge PR backend trước khi chạy CI frontend. Runner sinh `src/types/generated-zod/` trước khi build, nên có thể giữ thư mục trong `.gitignore`.
 
 Lỗi build chặn CI. ESLint hiện ghi cảnh báo vì repo đang có lỗi lint. Sau khi xử lý các lỗi đó, bỏ `continue-on-error` và bước **Report existing lint issues** để yêu cầu lint pass.
 
