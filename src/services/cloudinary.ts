@@ -1,6 +1,19 @@
 import axiosClient from "../lib/axiosClient";
 
+interface UploadSignature {
+    signature: string;
+    timestamp: number;
+    folder: string;
+    apiKey: string;
+}
+
 export const CloudinaryService = {
+    async getPlaylistSignature() {
+        const response = await axiosClient.get<unknown, IBackendRes<UploadSignature> & { data: UploadSignature }>(
+            "/course-playlists/thumbnail/signature",
+        );
+        return response.data;
+    },
     getSignature: async (folder: string) => {
         try {
             const response = await axiosClient.get(`media/signature`, {

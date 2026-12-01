@@ -1,7 +1,9 @@
 import {
+    BookOpen,
     CreditCardIcon,
     HeartIcon,
     LogOutIcon,
+    Settings,
     User,
 } from "lucide-react"
 
@@ -23,10 +25,12 @@ import {
 import { useSession } from "next-auth/react"
 import { signOut } from "next-auth/react"
 import { IUser } from "@/types/next-auth"
+import { useRouter } from "next/navigation"
 interface DropdownMenuAvatarProps {
     user: IUser;
 }
 export function DropdownMenuAvatar({ user }: DropdownMenuAvatarProps) {
+    const router = useRouter()
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -42,15 +46,24 @@ export function DropdownMenuAvatar({ user }: DropdownMenuAvatarProps) {
                 <DropdownMenuGroup>
                     <DropdownMenuItem>
                         <User />
-                        Tài khoản
+                        Hồ sơ học tập
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/my-learning')}>
+                        <BookOpen />
+                        Khóa học của tôi
                     </DropdownMenuItem>
                     <DropdownMenuItem>
                         <HeartIcon />
                         Danh sách yêu thích
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem>
                         <CreditCardIcon />
                         Đơn hàng
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <Settings />
+                        Cài đặt
                     </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />

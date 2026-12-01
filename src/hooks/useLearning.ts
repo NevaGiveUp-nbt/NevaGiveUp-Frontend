@@ -1,5 +1,6 @@
 import { LearningService } from "@/services/learning";
-import { CurriculumResponse } from "@/types/learning/learning.type";
+import { useSession } from "next-auth/react";
+import type { CurriculumResponse, MyLearningParams } from "@/types/learning/learning.type";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 export const learningKeys = {
@@ -7,6 +8,7 @@ export const learningKeys = {
     curriculum: (slug: string) => [...learningKeys.course(slug), 'curriculum'] as const,
     lesson: (slug: string, lessonId: number | null) =>
         [...learningKeys.course(slug), 'lesson', lessonId] as const,
+    myCourses: ()=> ['my-courses'] as const,
 };
 export function useCourseForLearner(slug: string) {
     return useQuery({
@@ -89,7 +91,16 @@ export function useSaveLessonProgress(slug: string) {
             );
         },
     });
-
-    
 }
 
+export function useMyLearning(params: MyLearningParams = {}, enabled = true) {
+    const { data: session } = useSession();
+    const userId = session?.user?.id;
+
+    return useQuery({
+        queryKey: [...learningKeys.myCourses(), userId, params],
+        queryFn: ({ signal }) => LearningService.getMyCourse(params, signal),
+        enabled: enabled && !!userId && !session?.error,
+        staleTime: 1000 * 60 * 5,
+    });
+}

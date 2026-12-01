@@ -85,54 +85,55 @@ const isConfirmDisabled =
 
 return (
     <AlertDialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <AlertDialogContent size="sm">
-            <AlertDialogHeader>
+        <AlertDialogContent size="sm" className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden">
+            <AlertDialogHeader className="shrink-0">
                 <div className={cn("mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full", variant === "destructive" ? "bg-destructive/10 dark:bg-destructive/20  text-destructive dark:text-destructive" : "bg-primary/10 dark:bg-primary/20")}>
                     <Icon className="h-5 w-5" />
                 </div>
-                <AlertDialogTitle>{title}</AlertDialogTitle>
-                <AlertDialogDescription>
+                <AlertDialogTitle className="text-lg font-semibold">{title}</AlertDialogTitle>
+            </AlertDialogHeader>
+            <div className="min-h-0 overflow-y-auto overscroll-contain">
+                <AlertDialogDescription className="break-words text-center">
                     {description}
                 </AlertDialogDescription>
-            </AlertDialogHeader>
 
-            {hasReason && (
-                <div className="space-y-2 my-2 text-left">
-                    {reasonLabel && (
-                        <Label
-                            htmlFor="deletedReason"
-                            className="text-xs font-medium text-slate-700 dark:text-slate-300"
-                        >
-                            {reasonLabel}{" "}
-                            {isReasonRequired && (
-                                <span className="text-destructive">*</span>
-                            )}
-                        </Label>
-                    )}
-                    {useTextarea ? (
-                        <Textarea
-                            id="deletedReason"
-                            placeholder={reasonPlaceholder}
-                            value={deletedReason}
-                            onChange={(e) => setDeletedReason(e.target.value)}
-                            disabled={isLoading}
-                            className="resize-none text-sm"
-                            rows={3}
-                        />
-                    ) : (
-                        <Input
-                            id="deletedReason"
-                            placeholder={reasonPlaceholder}
-                            value={deletedReason}
-                            onChange={(e) => setDeletedReason(e.target.value)}
-                            disabled={isLoading}
-                            className="text-sm"
-                        />
-                    )}
-                </div>
-            )}
-
-            <AlertDialogFooter>
+                {hasReason && (
+                    <div className="space-y-2 my-2 text-left">
+                        {reasonLabel && (
+                            <Label
+                                htmlFor="deletedReason"
+                                className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                            >
+                                {reasonLabel}{" "}
+                                {isReasonRequired && (
+                                    <span className="text-destructive">*</span>
+                                )}
+                            </Label>
+                        )}
+                        {useTextarea ? (
+                            <Textarea
+                                id="deletedReason"
+                                placeholder={reasonPlaceholder}
+                                value={deletedReason}
+                                onChange={(e) => setDeletedReason(e.target.value)}
+                                disabled={isLoading}
+                                className="resize-none text-sm"
+                                rows={3}
+                            />
+                        ) : (
+                            <Input
+                                id="deletedReason"
+                                placeholder={reasonPlaceholder}
+                                value={deletedReason}
+                                onChange={(e) => setDeletedReason(e.target.value)}
+                                disabled={isLoading}
+                                className="text-sm"
+                            />
+                        )}
+                    </div>
+                )}
+            </div>
+            <AlertDialogFooter className="shrink-0">
                 <AlertDialogCancel disabled={isLoading} onClick={onClose}>
                     {cancelText}
                 </AlertDialogCancel>
