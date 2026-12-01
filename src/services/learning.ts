@@ -1,4 +1,4 @@
-import type { LessonCompletionResponse } from "@/types/learning/learning.type";
+import type { LessonCompletionResponse, MyLearningPage, MyLearningParams } from "@/types/learning/learning.type";
 import axiosClient from "../lib/axiosClient";
 
 
@@ -65,6 +65,16 @@ export const LearningService = {
                 { position },
             );
             return res.data;
+        } catch (error: any) {
+            throw new Error(error.message)
+        }
+    },
+    getMyCourse: async (params: MyLearningParams = {}, signal?: AbortSignal) => {
+        try {
+            const response = await axiosClient.get<unknown, IBackendRes<MyLearningPage> & { data: MyLearningPage }>(
+                "/learning/my-courses", { params, signal },
+            );
+            return response.data;
         } catch (error: any) {
             throw new Error(error.message)
         }

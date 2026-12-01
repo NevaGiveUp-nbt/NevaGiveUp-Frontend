@@ -13,7 +13,6 @@ export type SectionTypeResponse = Omit<SectionType, "lessons"> & {
     lessonCount: number;
     totalDuration: number;
     lessons: LessonTypeResponse[];
-    
 };
 
 export type LessonTypeResponse = LessonType & {
@@ -23,26 +22,26 @@ export type LessonTypeResponse = LessonType & {
 
 export interface CurriculumResponse {
     sections: SectionTypeResponse[];
-    lastLessonId: number | null;                 
+    lastLessonId: number | null;
 }
 
 export interface LessonContentResponse {
     lesson: {
         id: number;
         title: string;
-    videoId: string | null;
-    duration: number | null;
-    content: string | null;
-    order: number;
-    isPreview: boolean;
-    isCompleted: boolean;
-    lastPosition: number;                      
-    resources: LessonResourceType[];
-  };
-  navigation: {
-    prevLesson: { id: number; title: string } | null;
-    nextLesson: { id: number; title: string } | null;
-  } | null;
+        videoId: string | null;
+        duration: number | null;
+        content: string | null;
+        order: number;
+        isPreview: boolean;
+        isCompleted: boolean;
+        lastPosition: number;
+        resources: LessonResourceType[];
+    };
+    navigation: {
+        prevLesson: { id: number; title: string } | null;
+        nextLesson: { id: number; title: string } | null;
+    } | null;
 }
 
 export interface LessonCompletionResponse {
@@ -56,4 +55,35 @@ export interface LessonCompletionResponse {
         totalLessons: number;
         justCompleted?: boolean;
     };
+}
+
+export interface MyLearningResponse {
+    courseId: string,
+    title: string,
+    slug: string,
+    thumbnail: string | null,
+    level: string
+    courseType: string
+    instructor: {
+        id: string,
+        name: string,
+        avatar: string | null
+    },
+    enrollmentStatus: LessonCompletionResponse["courseProgress"]["status"],
+    progress: number,
+    enrolledAt: string,
+    totalLessons: number,
+    completedLessons: number
+}
+export interface MyLearningPage {
+    courses: MyLearningResponse[];
+    totalItems: number;
+    totalPages: number;
+}
+
+export interface MyLearningParams {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: LessonCompletionResponse["courseProgress"]["status"];
 }

@@ -36,7 +36,10 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 type PaginationLinkProps = {
   isActive?: boolean
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
+  (
+    | ({ asButton: true } & React.ComponentProps<"button">)
+    | ({ asButton?: false } & React.ComponentProps<"a">)
+  )
 
 function PaginationLink({
   className,
@@ -44,19 +47,31 @@ function PaginationLink({
   size = "icon",
   ...props
 }: PaginationLinkProps) {
-  return (
-    <Button
-      asChild
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
-    >
-      <a
-        aria-current={isActive ? "page" : undefined}
-        data-slot="pagination-link"
-        data-active={isActive}
-        {...props}
+  const commonProps = {
+    "aria-current": isActive ? "page" as const : undefined,
+    "data-slot": "pagination-link",
+    "data-active": isActive,
+    className,
+  }
+  const variant = isActive ? "outline" : "ghost"
+
+  if (props.asButton) {
+    const { asButton, ...buttonProps } = props
+    return (
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        {...commonProps}
+        {...buttonProps}
       />
+    )
+  }
+
+  const { asButton, ...linkProps } = props
+  return (
+    <Button asChild variant={variant} size={size}>
+      <a {...commonProps} {...linkProps} />
     </Button>
   )
 }
