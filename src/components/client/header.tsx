@@ -1,22 +1,18 @@
 "use client"
 
-import * as React from "react"
 import { usePathname } from "next/navigation"
 import { ModeToggle } from "@/components/shared/theme-toggle"
-import { Button } from "@/components/ui/button"
+import { CartLink } from "./CartLink"
 import { Home, BookOpen, Newspaper, Tag, Info } from "lucide-react"
 import Link from "next/link";
 import { cn } from "@/lib/utils"
 import { MobileNavigation } from "../shared/mobile-navigation";
 import {
     NavigationMenu,
-    NavigationMenuContent,
     NavigationMenuItem,
     NavigationMenuLink,
     NavigationMenuList,
-    NavigationMenuTrigger,
     navigationMenuTriggerStyle,
-    NavigationMenuViewport,
 } from "@/components/ui/navigation-menu"
 import { DropdownMenuAvatar } from "../shared/user-dropdown-avatar";
 import LoginButton from "../shared/login-button";
@@ -61,19 +57,19 @@ export default function Header() {
 
     return (
         <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md transition-colors duration-300 dark:border-zinc-800 dark:bg-zinc-950/80">
-            <div className="container mx-auto flex h-16 items-center justify-between px-6 md:px-10">
-                <Link href={"/"} className="flex flex-row items-center gap-2 group">
+            <div className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-6 xl:px-10">
+                <Link href="/" aria-label="NevaGiveUp – Trang chủ" className="flex flex-row items-center gap-2 group">
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-900 text-white transition-transform group-hover:scale-105 dark:bg-white dark:text-zinc-950 ">
                         <span className="font-mono text-xl font-bold">N</span>
                     </div>
-                    <span className="text-xl font-mono font-bold tracking-tight text-zinc-900 dark:text-white">
+                    <span className="hidden min-[400px]:inline text-xl font-mono font-bold tracking-tight text-zinc-900 dark:text-white">
                         Neva
                         <span className="font-light text-zinc-600">
                             GIVEUP
                         </span>
                     </span>
                 </Link>
-                <div className="hidden md:flex">
+                <div className="hidden lg:flex">
                     <NavigationMenu>
                         <NavigationMenuList>
                             {menuItems.map((item, index) => (
@@ -101,7 +97,8 @@ export default function Header() {
                         </NavigationMenuList>
                     </NavigationMenu>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                    <CartLink />
                     <ModeToggle />
                     {session?.user ? <DropdownMenuAvatar user={session.user} /> : <LoginButton />}
                     <MobileNavigation />

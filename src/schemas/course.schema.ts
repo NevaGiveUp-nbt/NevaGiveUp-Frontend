@@ -17,16 +17,16 @@ export const BaseCourseSchema = z.object({
         .min(1, { message: "Vui lòng nhập phần giới thiệu" }),
 
     learningOutcomes: z
-    .string()
-    .trim()
-    .min(1, { message: "Vui lòng nhập nội dung bạn sẽ học được" })
-    .refine(
-        (val) => {
-            const lines = val.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-            return lines.length >= 4
-        },
-        { message: "Cần nhập ít nhất 4 mục tiêu (mỗi dòng là một mục tiêu)" }
-    ),
+        .string()
+        .trim()
+        .min(1, { message: "Vui lòng nhập nội dung bạn sẽ học được" })
+        .refine(
+            (val) => {
+                const lines = val.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+                return lines.length >= 4
+            },
+            { message: "Cần nhập ít nhất 4 mục tiêu (mỗi dòng là một mục tiêu)" }
+        ),
 
     requirements: z
         .string()
@@ -42,11 +42,23 @@ export const BaseCourseSchema = z.object({
 
     price: z
         .number({ message: "Giá phải là số" })
-        .min(0, { message: "Giá không được nhỏ hơn 0" }),
+        .int({ message: "Giá gốc phải là số nguyên" })
+        .min(0, { message: "Giá không được nhỏ hơn 0" })
+        .max(9_999_999_999, {
+            message: "Giá gốc vượt giới hạn cho phép",
+        }),
 
     discount: z
         .number({ message: "Giảm giá phải là số" })
-        .min(0, { message: "Giảm giá không được nhỏ hơn 0" }),
+        .int({
+            message: "Giá bán sau giảm phải là số nguyên đồng",
+        })
+        .min(0, {
+            message: "Giá bán sau giảm không được nhỏ hơn 0",
+        })
+        .max(9_999_999_999, {
+            message: "Giá bán sau giảm vượt giới hạn cho phép",
+        }),
 
     courseType: CourseTypeSchema,
     level: LevelSchema,
@@ -65,7 +77,7 @@ export const BaseCourseSchema = z.object({
     thumbnail_publicID: z
         .string({ message: "Thiếu public_id của ảnh" })
         .min(1, { message: "Thiếu public_id của ảnh" }),
-    
+
     categoryId: z
         .number({ message: "Vui lòng chọn danh mục" })
         .min(1, { message: "Vui lòng chọn danh mục" }),
@@ -116,12 +128,12 @@ const courseRefineLogic = (data: any, ctx: z.RefinementCtx) => {
         });
     }
 
-    
+
 }
 export const CreateCourseSchema = BaseCourseSchema.superRefine(courseRefineLogic);
 export const UpdateCourseSchema = BaseCourseSchema
     .extend({
-        
+
         reason_rejected: z.string().optional()
     })
     .partial()

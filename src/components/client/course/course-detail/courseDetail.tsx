@@ -26,6 +26,9 @@ import { useSession } from "next-auth/react";
 import { CourseTypeSchema } from "@/types/generated-zod/schemas/enums/CourseType.schema";
 import { useEnrollFreeCourse } from "@/hooks/useEnrollment";
 import type { OrderType } from "@/types/generated-zod/schemas/models/Order.schema";
+import { getCoursePricing } from "@/lib/utils";
+import { addGuestItem } from "@/lib/guest-cart";
+import { useAddCartItem } from "@/hooks/useCart";
 
 export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string, isOwner?: boolean | null, isAdmin?: boolean | null }) {
   const courseType = CourseTypeSchema.enum;
@@ -40,6 +43,8 @@ export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string
   const { mutateAsync: enrollFreeCourse, isPending: isLoadingFreeCourse } = useEnrollFreeCourse();
   const isEnrolling = isLoadingFreeCourse || isCreatingOrder || isCreatingPayment;
 
+  //cart
+  const { mutate: addCartItem, isPending: isAddingToCart } = useAddCartItem();
   const router = useRouter();
   const heroRef = useRef<HTMLDivElement>(null);
   const enrollmentInFlight = useRef(false);
@@ -117,7 +122,38 @@ export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string
   }
 
 
-  const addToCart = () => toast.success("Đã thêm khóa học vào giỏ hàng thành công!");
+  const addToCart = () => {
+    if (status === 'loading' || isAddingToCart) {
+      return;
+    }
+    //guest
+    if (status === "unauthenticated") {
+      try {
+        const { finalPrice } = getCoursePricing(course.price, course.discount)
+
+        const added = addGuestItem(course.id, finalPrice);
+
+        if (added) {
+          toast.success("Đã thêm khóa học vào giỏ hàng!")
+        } else {
+          toast.info("Khóa học đã có trong giỏ hàng!")
+        }
+      }
+      catch {
+        toast.error("Không thể lưu giỏ hàng trên trình duyệt này")
+      }
+
+      return;
+    }
+
+    //student
+    if (!session?.user?.id || session.error) {
+      toast.error("Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại")
+      return;
+    }
+
+    addCartItem({ courseId: course.id, userId: session.user.id })
+  }
   const shareCourse = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.info("Đã sao chép đường dẫn khóa học!")
@@ -230,6 +266,7 @@ export default function CourseDetail({ slug, isOwner, isAdmin }: { slug?: string
             onEditCourse={() => router.push(`/instructor/courses/${course.id}`)}
             onViewStats={() => router.push(`/instructor/courses/${course.id}/stats`)}
             onManageCourse={() => router.push(`/admin/courses`)}
+            isAddingToCart={isAddingToCart || status === "loading"}
           />
 
         </div>
