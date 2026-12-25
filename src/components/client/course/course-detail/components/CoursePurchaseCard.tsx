@@ -21,6 +21,7 @@ interface CoursePurchaseCardProps {
   isEnrolled: boolean;
   isOwner: boolean;
   isAdmin: boolean;
+  isAddingToCart: boolean;
 }
 
 export default function CoursePurchaseCard({
@@ -40,7 +41,8 @@ export default function CoursePurchaseCard({
   onManageCourse,
   isEnrolled,
   isOwner,
-  isAdmin
+  isAdmin,
+  isAddingToCart
 }: CoursePurchaseCardProps) {
   const CourseType = CourseTypeSchema.enum;
   const { originalPrice, finalPrice, hasDiscount } = getCoursePricing(price, discount);
@@ -172,10 +174,24 @@ export default function CoursePurchaseCard({
             {courseType !== CourseType.FREE && (
               <button
                 onClick={addToCart}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-foreground border border-input hover:bg-accent transition flex items-center justify-center gap-2"
+                disabled={isAddingToCart}
+                className="w-full py-2.5 px-4 rounded-xl text-sm
+        font-semibold text-foreground border border-input
+        hover:bg-accent transition flex items-center
+        justify-center gap-2 disabled:opacity-60
+        disabled:cursor-not-allowed"
               >
-                <ShoppingCart className="w-4 h-4" />
-                Thêm vào giỏ hàng
+                {isAddingToCart ? (
+                  <>
+                    <LoaderCircle className="size-4 animate-spin" />
+                    Đang thêm vào giỏ...
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="size-4" />
+                    Thêm vào giỏ hàng
+                  </>
+                )}
               </button>
             )}
           </div>

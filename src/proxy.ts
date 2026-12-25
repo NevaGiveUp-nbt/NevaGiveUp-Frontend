@@ -24,7 +24,7 @@ export default auth((req) => {
     const isAdminRoute =
         pathname.startsWith("/admin") && !isAdminLogin;
 
-    const isPublicRoute = PUBLIC_ROUTES.some((route) =>
+    const isPublicRoute = pathname === "/cart" || PUBLIC_ROUTES.some((route) =>
         pathname.startsWith(route)
     );
 
